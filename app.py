@@ -121,6 +121,10 @@ def home():
             <a class="button" href="/check">
                 Scan Your Prompt
             </a>
+            <a href="/policy" style="display:inline-block; padding:14px 24px; margin:10px; background:#223149; color:white; border:1px solid #38bdf8; border-radius:8px; text-decoration:none; font-weight:bold;">
+            Check AI Policy
+            </a>
+
         </section>
 
         <section class="features">

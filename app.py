@@ -1,0 +1,413 @@
+from flask import Flask
+
+app = Flask(__name__)
+
+
+@app.route("/")
+def home():
+    return """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1">
+        <title>AI Guard Dashboard</title>
+        <style>
+            * { box-sizing: border-box; }
+
+            body {
+                margin: 0;
+                font-family: Arial, sans-serif;
+                background: #0b1220;
+                color: white;
+            }
+
+            nav {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                background: #111d30;
+                padding: 22px 7%;
+            }
+
+            .logo {
+                font-size: 24px;
+                font-weight: bold;
+                color: #38bdf8;
+            }
+
+            nav a {
+                color: white;
+                text-decoration: none;
+            }
+
+            .hero {
+                text-align: center;
+                padding: 85px 20px 55px;
+            }
+
+            .hero h1 {
+                font-size: 42px;
+                margin-bottom: 15px;
+            }
+
+            .hero p {
+                color: #a8b8cc;
+                font-size: 18px;
+                line-height: 1.6;
+                max-width: 600px;
+                margin: 0 auto 30px;
+            }
+
+            .button {
+                display: inline-block;
+                background: #38bdf8;
+                color: #071523;
+                padding: 16px 30px;
+                border-radius: 10px;
+                font-weight: bold;
+                text-decoration: none;
+            }
+
+            .features {
+                display: grid;
+                grid-template-columns:
+                    repeat(auto-fit, minmax(230px, 1fr));
+                gap: 20px;
+                max-width: 1100px;
+                margin: 20px auto 80px;
+                padding: 20px;
+            }
+
+            .card {
+                background: #172338;
+                border: 1px solid #293750;
+                border-radius: 16px;
+                padding: 28px;
+            }
+
+            .card h3 {
+                color: #38bdf8;
+            }
+
+            .card p {
+                color: #a8b8cc;
+                line-height: 1.6;
+            }
+
+            footer {
+                text-align: center;
+                padding: 25px;
+                color: #8b9bb1;
+            }
+        </style>
+    </head>
+    <body>
+
+        <nav>
+            <div class="logo">🛡 AI Guard</div>
+            <a href="/check">Prompt Checker</a>
+        </nav>
+
+        <section class="hero">
+            <h1>Protect Your Data Before Using AI</h1>
+            <p>
+                AI Guard helps identify sensitive
+                information, evaluate potential risks,
+                and create safer AI prompts.
+            </p>
+
+            <a class="button" href="/check">
+                Scan Your Prompt
+            </a>
+        </section>
+
+        <section class="features">
+            <div class="card">
+                <h3>🔍 Sensitive Data Detection</h3>
+                <p>
+                    Detect email addresses, phone numbers,
+                    passwords, and possible API keys.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3>⚠️ Risk Assessment</h3>
+                <p>
+                    Identify low, medium, and high
+                    risk prompts.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3>🔒 Prompt Protection</h3>
+                <p>
+                    Automatically redact detected
+                    sensitive information.
+                </p>
+            </div>
+        </section>
+
+        <footer>
+            AI Guard | Cybersecurity Project
+        </footer>
+
+    </body>
+    </html>
+    """
+
+import re
+from flask import request
+from markupsafe import escape
+
+
+@app.route("/check", methods=["GET", "POST"])
+def check():
+    import re
+    import json
+    from flask import request
+    from markupsafe import escape
+
+    result_html = ""
+    prompt = ""
+
+    if request.method == "POST":
+        prompt = request.form.get("prompt", "")
+        safe_prompt = prompt
+        findings = []
+
+        patterns = {
+            "Email address":
+                r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+            "Phone number":
+                r"(?<!\d)\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b(?!\d)",
+            "Password":
+                r"(?i)\bpassword\s*(?:is|:|=)\s*[^\s,;]+",
+            "Possible API key":
+                r"\bsk-[A-Za-z0-9_-]{16,}\b"
+        }
+
+        for name, pattern in patterns.items():
+            if re.search(pattern, prompt):
+                findings.append(name)
+                safe_prompt = re.sub(
+                    pattern, "[REDACTED]", safe_prompt
+                )
+
+        if "Password" in findings or "Possible API key" in findings:
+            risk = "HIGH"
+            risk_color = "#ef4444"
+        elif findings:
+            risk = "MEDIUM"
+            risk_color = "#f59e0b"
+        else:
+            risk = "LOW"
+            risk_color = "#22c55e"
+
+        findings_html = "".join(
+            f"<p>⚠️ {escape(item)}</p>"
+            for item in findings
+        ) or "<p>No sensitive data detected by current rules.</p>"
+
+        safe_json = json.dumps(safe_prompt).replace(
+            "<", "\\u003c"
+        ).replace(">", "\\u003e").replace("&", "\\u0026")
+
+        result_html = f"""
+        <div class="panel">
+            <div class="risk-row">
+                <h2>Security Analysis</h2>
+                <span class="risk" style="color:{risk_color};
+                      border-color:{risk_color}">
+                    {risk} RISK
+                </span>
+            </div>
+
+            <h3>Detected Information</h3>
+            {findings_html}
+
+            <h3>Protected Prompt</h3>
+            <div class="safe-prompt">{escape(safe_prompt)}</div>
+
+            <button type="button" onclick="copySafe()">
+                Copy Safe Prompt
+            </button>
+
+            <button type="button" class="secondary"
+                    onclick="window.location.href='/check'">
+                Scan Another
+            </button>
+        </div>
+
+        <script>
+            const safePrompt = {safe_json};
+
+            async function copySafe() {{
+                try {{
+                    await navigator.clipboard.writeText(safePrompt);
+                    alert("Protected prompt copied!");
+                }} catch (error) {{
+                    alert("Copy failed. Please select the text manually.");
+                }}
+            }}
+        </script>
+        """
+
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1">
+        <title>AI Guard | Prompt Checker</title>
+        <style>
+            * {{ box-sizing: border-box; }}
+
+            body {{
+                margin: 0;
+                background: #0b1220;
+                color: #f8fafc;
+                font-family: Arial, sans-serif;
+            }}
+
+            nav {{
+                background: #111d30;
+                padding: 22px 7%;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }}
+
+            nav a {{
+                color: #38bdf8;
+                text-decoration: none;
+            }}
+
+            main {{
+                max-width: 850px;
+                margin: 45px auto;
+                padding: 0 20px;
+            }}
+
+            h1 {{ font-size: 34px; }}
+            h2 {{ font-size: 22px; }}
+            h3 {{ font-size: 16px; margin-top: 25px; }}
+
+            .description {{
+                color: #a8b8cc;
+                line-height: 1.6;
+            }}
+
+            .panel {{
+                background: #172338;
+                border: 1px solid #293750;
+                border-radius: 16px;
+                padding: 25px;
+                margin-top: 25px;
+            }}
+
+            textarea {{
+                width: 100%;
+                min-height: 170px;
+                padding: 16px;
+                background: #223149;
+                color: white;
+                border: 1px solid #40516a;
+                border-radius: 10px;
+                font: 16px Arial, sans-serif;
+                resize: vertical;
+            }}
+
+            button {{
+                background: #38bdf8;
+                color: #071523;
+                padding: 14px 22px;
+                border: none;
+                border-radius: 9px;
+                font-weight: bold;
+                cursor: pointer;
+                margin-top: 15px;
+                margin-right: 8px;
+            }}
+
+            .secondary {{
+                background: #34445d;
+                color: white;
+            }}
+
+            .risk-row {{
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px;
+            }}
+
+            .risk {{
+                border: 1px solid;
+                border-radius: 20px;
+                padding: 8px 12px;
+                font-weight: bold;
+                font-size: 13px;
+            }}
+
+            .safe-prompt {{
+                background: #223149;
+                padding: 18px;
+                border-radius: 10px;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                line-height: 1.6;
+            }}
+
+            .note {{
+                color: #94a3b8;
+                font-size: 13px;
+                line-height: 1.5;
+            }}
+        </style>
+    </head>
+
+    <body>
+        <nav>
+            <strong>🛡 AI Guard</strong>
+            <a href="/">Home</a>
+        </nav>
+
+        <main>
+            <h1>Prompt Security Scanner</h1>
+            <p class="description">
+                Check for potentially sensitive information
+                before sharing prompts with AI tools.
+            </p>
+
+            <div class="panel">
+                <form method="POST">
+                    <h3>Enter Your Prompt</h3>
+
+                    <textarea name="prompt" required
+                        placeholder="Type your AI prompt here...">{escape(prompt)}</textarea>
+
+                    <button type="submit">
+                        Analyze Prompt
+                    </button>
+                </form>
+            </div>
+
+            {result_html}
+
+            <p class="note">
+                AI Guard is a rule-based educational prototype.
+                It may miss sensitive information.
+                Do not enter real passwords, API keys,
+                or confidential data.
+            </p>
+        </main>
+    </body>
+    </html>
+    """
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)

@@ -1,6 +1,45 @@
 from flask import Flask
+import sqlite3
+from datetime import datetime, timezone
 
 app = Flask(__name__)
+
+
+DATABASE = "ai_guard.db"
+
+
+def init_db():
+    with sqlite3.connect(DATABASE) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS scan_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_type TEXT NOT NULL,
+                risk_level TEXT NOT NULL,
+                findings TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+
+
+def save_scan(scan_type, risk_level, findings):
+    with sqlite3.connect(DATABASE) as conn:
+        conn.execute(
+            """
+            INSERT INTO scan_history
+            (scan_type, risk_level, findings, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                scan_type,
+                risk_level,
+                ", ".join(findings) if findings else "None",
+                datetime.now(timezone.utc).isoformat()
+            )
+        )
+
+
+init_db()
+
 
 
 @app.route("/")
@@ -209,6 +248,7 @@ def check():
             risk = "LOW"
             risk_color = "#22c55e"
 
+        save_scan("Prompt Security", risk, findings)
         findings_html = "".join(
             f"<p>⚠️ {escape(item)}</p>"
             for item in findings
@@ -448,6 +488,11 @@ def policy_checker():
         for name, rule in policies.items():
             if re.search(rule["pattern"], prompt, re.IGNORECASE):
                 violations.append((name, rule["recommendation"]))
+        save_scan(
+            "AI Policy",
+            "HIGH" if violations else "LOW",
+            [name for name, recommendation in violations]
+        )
 
         if violations:
             result = "<h2 style='color:#ef4444'>Policy Review: FLAGGED</h2>"
@@ -534,6 +579,116 @@ def policy_checker():
                 rules and cannot certify policy compliance.
                 Use fictional test data only.
             </p>
+        </main>
+    </body>
+    </html>
+    """
+
+
+@app.route("/stats")
+def stats():
+
+    with sqlite3.connect(DATABASE) as conn:
+        total_scans = conn.execute(
+            "SELECT COUNT(*) FROM scan_history WHERE scan_type = 'Prompt Security'"
+        ).fetchone()[0]
+
+        high_risk = conn.execute(
+            "SELECT COUNT(*) FROM scan_history WHERE scan_type = 'Prompt Security' AND risk_level = 'HIGH'"
+        ).fetchone()[0]
+
+        policy_violations = conn.execute(
+            "SELECT COUNT(*) FROM scan_history WHERE scan_type = 'AI Policy' AND risk_level = 'HIGH'"
+        ).fetchone()[0]
+
+        safe_prompts = conn.execute(
+            "SELECT COUNT(*) FROM scan_history WHERE scan_type = 'Prompt Security' AND risk_level = 'LOW'"
+        ).fetchone()[0]
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1">
+        <title>AI Guard | Security Statistics</title>
+        <style>
+            * {{ box-sizing: border-box; }}
+            body {{
+                margin: 0;
+                background: #0b1220;
+                color: white;
+                font-family: Arial, sans-serif;
+            }}
+            nav {{
+                background: #111d30;
+                padding: 22px 7%;
+                display: flex;
+                justify-content: space-between;
+            }}
+            a {{
+                color: #38bdf8;
+                text-decoration: none;
+            }}
+            main {{
+                max-width: 1100px;
+                margin: 50px auto;
+                padding: 20px;
+            }}
+            .grid {{
+                display: grid;
+                grid-template-columns:
+                    repeat(auto-fit, minmax(200px, 1fr));
+                gap: 20px;
+                margin-top: 30px;
+            }}
+            .card {{
+                background: #172338;
+                border: 1px solid #293750;
+                border-radius: 16px;
+                padding: 28px;
+            }}
+            .card h2 {{
+                font-size: 38px;
+                color: #38bdf8;
+            }}
+            .card p {{
+                color: #a8b8cc;
+            }}
+        </style>
+    </head>
+    <body>
+        <nav>
+            <strong>🛡 AI Guard</strong>
+            <a href="/">Home</a>
+        </nav>
+        <main>
+            <h1>Security Statistics Dashboard</h1>
+            <p>Monitor AI prompt security and policy reviews.</p>
+
+            
+<div class="grid">
+    <div class="card">
+        <h2>{total_scans}</h2>
+        <p>Total Prompt Scans</p>
+    </div>
+    <div class="card">
+        <h2>{high_risk}</h2>
+        <p>High-Risk Prompts</p>
+    </div>
+    <div class="card">
+        <h2>{policy_violations}</h2>
+        <p>Policy Violations</p>
+    </div>
+    <div class="card">
+        <h2>{safe_prompts}</h2>
+        <p>Safe Prompts</p>
+    </div>
+</div>
+
+<p style="color:#94a3b8;margin-top:30px">
+    Statistics are calculated from saved security scans
+    and AI policy reviews.
+</p>
         </main>
     </body>
     </html>

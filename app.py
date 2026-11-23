@@ -163,6 +163,22 @@ def home():
             <a href="/policy" style="display:inline-block; padding:14px 24px; margin:10px; background:#223149; color:white; border:1px solid #38bdf8; border-radius:8px; text-decoration:none; font-weight:bold;">
             Check AI Policy
             </a>
+            <a href="/stats"
+            style="display:inline-block; padding:14px 24px;
+            margin:10px; background:#223149; color:white;
+            border:1px solid #38bdf8; border-radius:8px;
+            text-decoration:none; font-weight:bold;">
+            View Security Statistics
+            </a>
+            
+            <a href="/history"
+            style="display:inline-block; padding:14px 24px;
+            margin:10px; background:#223149; color:white;
+            border:1px solid #38bdf8; border-radius:8px;
+            text-decoration:none; font-weight:bold;">
+            View Scan History
+            </a>
+
 
         </section>
 
@@ -613,6 +629,8 @@ def stats():
         <title>AI Guard | Security Statistics</title>
         <style>
             * {{ box-sizing: border-box; }}
+
+        
             body {{
                 margin: 0;
                 background: #0b1220;
@@ -689,6 +707,140 @@ def stats():
     Statistics are calculated from saved security scans
     and AI policy reviews.
 </p>
+        </main>
+    </body>
+    </html>
+    """
+
+
+@app.route("/history")
+def history():
+    from markupsafe import escape
+
+    with sqlite3.connect(DATABASE) as conn:
+        records = conn.execute("""
+            SELECT id, scan_type, risk_level, findings, created_at
+            FROM scan_history
+            ORDER BY id DESC
+            LIMIT 100
+        """).fetchall()
+
+    rows = ""
+
+    for record in records:
+        scan_id, scan_type, risk, findings, date = record
+
+        color = {
+            "HIGH": "#ef4444",
+            "MEDIUM": "#f59e0b",
+            "LOW": "#22c55e"
+        }.get(risk, "#94a3b8")
+
+        rows += f"""
+        <tr>
+            <td>{escape(date[:19].replace("T", " "))} UTC</td>
+            <td>{escape(scan_type)}</td>
+            <td style="color:{color};font-weight:bold">
+                {escape(risk)}
+            </td>
+            <td>{escape(findings)}</td>
+        </tr>
+        """
+
+    if not records:
+        rows = """
+        <tr>
+            <td colspan="4">
+                No scans yet. Try the Prompt Checker!
+            </td>
+        </tr>
+        """
+
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1">
+        <title>AI Guard | Scan History</title>
+        <style>
+            * {{ box-sizing: border-box; }}
+            body {{
+                margin: 0;
+                background: #0b1220;
+                color: white;
+                font-family: Arial, sans-serif;
+            }}
+            nav {{
+                background: #111d30;
+                padding: 22px 7%;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }}
+            a {{
+                color: #38bdf8;
+                text-decoration: none;
+            }}
+            main {{
+                max-width: 1100px;
+                margin: 40px auto;
+                padding: 20px;
+            }}
+            .panel {{
+                background: #172338;
+                border: 1px solid #293750;
+                border-radius: 15px;
+                padding: 20px;
+                overflow-x: auto;
+            }}
+            table {{
+                width: 100%;
+                border-collapse: collapse;
+                min-width: 600px;
+            }}
+            th, td {{
+                padding: 16px;
+                text-align: left;
+                border-bottom: 1px solid #293750;
+            }}
+            th {{
+                color: #38bdf8;
+            }}
+            p {{
+                color: #a8b8cc;
+                line-height: 1.6;
+            }}
+        </style>
+    </head>
+    <body>
+        <nav>
+            <strong>🛡 AI Guard</strong>
+            <a href="/">Home</a>
+        </nav>
+
+        <main>
+            <h1>Security Scan History</h1>
+            <p>
+                Review the latest 100 security scans and
+                AI policy checks. Original prompts are not stored.
+            </p>
+
+            <div class="panel">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date (UTC)</th>
+                            <th>Scan Type</th>
+                            <th>Risk Level</th>
+                            <th>Detected Categories</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows}
+                    </tbody>
+                </table>
+            </div>
         </main>
     </body>
     </html>

@@ -409,5 +409,131 @@ def check():
     </html>
     """
 
+@app.route("/policy", methods=["GET", "POST"])
+def policy_checker():
+    import re
+    from flask import request
+    from markupsafe import escape
+
+    result = ""
+    prompt = ""
+
+    policies = {
+        "Confidential company information": {
+            "pattern": r"\b(confidential|internal only|trade secret|proprietary)\b",
+            "recommendation": "Remove confidential business information before using AI."
+        },
+        "Financial information": {
+            "pattern": r"\b(bank account|routing number|credit card|salary details)\b",
+            "recommendation": "Do not share financial information with unapproved AI tools."
+        },
+        "Personal information": {
+            "pattern": r"\b(social security number|SSN|date of birth|passport number)\b",
+            "recommendation": "Remove personal identifiers before submitting prompts."
+        },
+        "Unauthorized AI usage": {
+            "pattern": r"\b(bypass approval|ignore company policy|unapproved AI)\b",
+            "recommendation": "Use only AI tools approved by your organization."
+        }
+    }
+
+    if request.method == "POST":
+        prompt = request.form.get("prompt", "")
+        violations = []
+
+        for name, rule in policies.items():
+            if re.search(rule["pattern"], prompt, re.IGNORECASE):
+                violations.append((name, rule["recommendation"]))
+
+        if violations:
+            result = "<h2 style='color:#ef4444'>Policy Review: FLAGGED</h2>"
+            for name, recommendation in violations:
+                result += (
+                    f"<p><strong>{escape(name)}</strong></p>"
+                    f"<p>{escape(recommendation)}</p>"
+                )
+        else:
+            result = (
+                "<h2 style='color:#22c55e'>"
+                "Policy Review: No Issues Detected</h2>"
+                "<p>No violations were found by the current rules.</p>"
+            )
+
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta name="viewport"
+              content="width=device-width, initial-scale=1">
+        <title>AI Guard | Policy Checker</title>
+        <style>
+            * {{ box-sizing: border-box; }}
+            body {{
+                background: #0b1220;
+                color: white;
+                font-family: Arial, sans-serif;
+                margin: 0;
+                padding: 30px 15px;
+            }}
+            main {{
+                max-width: 800px;
+                margin: auto;
+            }}
+            .panel {{
+                background: #172338;
+                padding: 25px;
+                border-radius: 15px;
+                margin-top: 25px;
+            }}
+            textarea {{
+                width: 100%;
+                min-height: 160px;
+                padding: 15px;
+                background: #223149;
+                color: white;
+                border: 1px solid #40516a;
+                border-radius: 8px;
+                font-size: 16px;
+            }}
+            button {{
+                background: #38bdf8;
+                color: #071523;
+                padding: 14px 24px;
+                border: none;
+                border-radius: 8px;
+                font-weight: bold;
+                margin-top: 15px;
+            }}
+            a {{ color: #38bdf8; }}
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>AI Governance Policy Checker</h1>
+            <p>Review prompts against basic AI security policies.</p>
+
+            <div class="panel">
+                <form method="POST">
+                    <textarea name="prompt" required
+                        placeholder="Enter your AI prompt...">{escape(prompt)}</textarea>
+                    <button type="submit">Check Policy</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                {result if result else "<p>Enter a prompt to begin.</p>"}
+            </div>
+
+            <p><a href="/">Back to Dashboard</a></p>
+            <p style="color:#94a3b8;font-size:13px">
+                Educational prototype. This checker uses keyword
+                rules and cannot certify policy compliance.
+                Use fictional test data only.
+            </p>
+        </main>
+    </body>
+    </html>
+    """
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)

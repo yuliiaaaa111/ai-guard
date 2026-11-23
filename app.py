@@ -841,10 +841,37 @@ def history():
                     </tbody>
                 </table>
             </div>
+
+<form action="/clear-history" method="POST"
+      onsubmit="return confirm('Delete all scan history? This cannot be undone.');">
+
+    <button type="submit"
+            style="background:#ef4444;
+                   color:white;
+                   border:none;
+                   padding:14px 24px;
+                   border-radius:8px;
+                   margin-top:20px;
+                   font-weight:bold;
+                   cursor:pointer;">
+        Clear Scan History
+    </button>
+</form>
+
         </main>
     </body>
     </html>
     """
+
+@app.route("/clear-history", methods=["POST"])
+def clear_history():
+    from flask import redirect, url_for
+
+    with sqlite3.connect(DATABASE) as conn:
+        conn.execute("DELETE FROM scan_history")
+
+    return redirect(url_for("history"))
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
